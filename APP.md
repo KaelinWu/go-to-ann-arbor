@@ -158,6 +158,21 @@ the city's inventory, traffic and people; Michigan Stadium ("the Big House") mod
 - **A controller** works too (`gamepad-controls.js`): left stick move or steer, right stick look, RT and LT gas and
   brake, A jump (the car's handbrake, the bicycle's brake), B the horn or the bicycle's bell (on the map, back), the
   left stick's click held to look back, LB and RB change mode, Y the camera, Menu the map and B closes it.
+- **Free-roam paintball and sparring** (`paintball.js`): available on foot across town. Q opens the wheel on
+  keyboard and mouse. Click a slot or use the arrow keys and Enter. On a controller, hold D-pad Down, point the
+  right stick at a slot and release to equip it. Backspace or B stows the equipment while the wheel is open. Touch has Wheel,
+  Aim and Fire buttons. The four wedges select
+  fists, a single-shot marker, a three-round burst marker, and a slow marker with a larger splash. The center
+  stows the equipment. In the wheel, click the paint color, press C, or press X on a controller to cycle colors.
+  Hold right mouse or LT for shoulder aim, and use left mouse or RT to fire. With fists equipped, the same
+  inputs do a quick strike or a heavy strike while holding aim. Space or B dodges in the direction held, or
+  backsteps from rest. A decisive strike uses the existing fall and recovery. Some pedestrians spar back at close
+  range after a quick strike.
+  Nearby walkers can visibly carry markers. Occasionally two groups of up to four walkers total start a
+  paintball fight on their routes. Scuffles end on tags, after roughly 35 seconds, or when players leave the area.
+  Nearby players join by firing and can also tag each other after both have fired. Three tags bench a participant
+  briefly. Paint sits on people, parked cars and scenery for a short time. Each player has a wheel and reticle
+  in their own view. Encounters and paint reset with the city.
 - **Split screen** (`split-screen.js`, `showSplit` in main.js): with two controllers, View splits the screen left and
   right (no sun shadows while there are two: the shaders without them are compiled in the background once a second
   controller connects, `warmSplit`). The second controller's player (pad 1) has their own person, car (the sports car in Michigan blue), bike,

@@ -4012,7 +4012,7 @@ class ThirdPersonControllerManager {
     }
     // in water over their head they swim: slower, turning slower, held at the surface; out where it's shallow again
     const swimming = !!p.swimming;
-    const maxSpeed = swimming ? 2.6 : 8.2;
+    const maxSpeed = swimming ? 2.6 : p.rig.combatPose?.raised ? 3.1 : p.rig.combatPose?.guard ? 4.5 : 8.2;
     const turnRate = swimming ? 1.7 : 2.6;
 
     let targetSpeed = 0;
@@ -4034,8 +4034,8 @@ class ThirdPersonControllerManager {
     p.prevZ = prevZ;
     const sinH = Math.sin(p.heading);
     const cosH = Math.cos(p.heading);
-    const nextX = prevX + sinH * p.speed * dt;
-    const nextZ = prevZ + cosH * p.speed * dt;
+    const nextX = prevX + (p.combatStep?.x ?? sinH * p.speed) * dt;
+    const nextZ = prevZ + (p.combatStep?.z ?? cosH * p.speed) * dt;
     p.position.x = nextX;
     p.position.z = nextZ;
     this.resolveHorizontalCollision(p.position, 0.48, null, p);

@@ -1829,3 +1829,110 @@ body.hud-minimized .hud-bottom-left:has(#wanted-stars.show) > :not(#wanted-stars
 }
 .notice.citation::first-line { font-weight: 700; font-size: 12px; letter-spacing: 0.1em; }
 @media (max-width: 700px) { .notice.citation { font-size: 13px; padding: 10px 16px; } }
+
+/* Equipment and aiming within each player's view. */
+.paintball-hud {
+  position: fixed;
+  inset: 0;
+  z-index: 14;
+  pointer-events: none;
+  color: #fff;
+}
+body.split .paintball-hud[data-player="1"] { right: 50%; }
+body.split .paintball-hud[data-player="2"] { left: 50%; }
+.paintball-hud [hidden],
+.paintball-hud[hidden],
+body:not(.touch-enabled) .paintball-touch { display: none; }
+
+.paintball-reticle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 15px;
+  height: 15px;
+  transform: translate(-50%, -50%);
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #182631;
+}
+.paintball-reticle.hit { background: #ffcb05; }
+.paintball-status {
+  position: absolute;
+  top: calc(50% + 34px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 90%;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: #132630e8;
+  font-size: 13px;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.paintball-wheel {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(310px, 86%, 66vh);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid #a6b9c6;
+  background: conic-gradient(from -45deg, #183544f5 0 90deg, #102531f5 90deg 180deg, #183544f5 180deg 270deg, #102531f5 270deg);
+  box-shadow: 0 12px 36px #07131bb8, inset 0 0 0 8px #fff1;
+  pointer-events: auto;
+}
+.paintball-hud button {
+  pointer-events: auto;
+  min-height: 38px;
+  padding: 5px 9px;
+  color: inherit;
+  border: 1px solid #9fb3bf;
+  border-radius: 8px;
+  background: #122733;
+  font: inherit;
+  font-size: clamp(10px, 1.4vw, 14px);
+  font-weight: 650;
+  cursor: pointer;
+}
+.paintball-hud button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+.paintball-choice {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  max-width: 32%;
+}
+.paintball-choice[data-slot="0"] { left: 50%; top: 17%; }
+.paintball-choice[data-slot="1"] { left: 79%; top: 50%; }
+.paintball-choice[data-slot="2"] { left: 50%; top: 83%; }
+.paintball-choice[data-slot="3"] { left: 21%; top: 50%; }
+.paintball-choice[data-slot="4"] { left: 50%; top: 44%; }
+.paintball-choice[aria-pressed="true"],
+.paintball-choice:hover {
+  background: #ffcb05;
+  color: #142632;
+  border-color: #ffec99;
+}
+.paintball-hud .paintball-color {
+  position: absolute;
+  left: 50%;
+  top: 61%;
+  transform: translate(-50%, -50%);
+  min-height: 31px;
+  border-color: var(--paint-color);
+  color: var(--paint-color);
+}
+.paintball-touch {
+  position: absolute;
+  right: max(var(--edge), env(safe-area-inset-right));
+  bottom: calc(max(var(--edge), env(safe-area-inset-bottom)) + 226px);
+  display: flex;
+  gap: 6px;
+}
+.paintball-touch button { min-height: 44px; min-width: 44px; touch-action: none; }
+.paintball-touch:not(.equipped) button:not(:first-child) { display: none; }
+.paintball-touch:not(.fists) .paintball-touch-dodge { display: none; }
+.paintball-touch.aimed button:nth-child(2) { color: #ffcb05; border-color: #ffcb05; }
