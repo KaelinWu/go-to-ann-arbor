@@ -28,6 +28,9 @@ export function createPaintballHud(index, slots, colors, actions) {
   });
   const paint = button(wheel, '', actions.color);
   paint.className = 'paintball-color';
+  const finish = button(wheel, 'Champion finish', actions.finish);
+  finish.className = 'paintball-finish';
+  finish.hidden = true;
   const touch = document.createElement('div');
   touch.className = 'paintball-touch';
   if (index === 0) {
@@ -51,8 +54,9 @@ export function createPaintballHud(index, slots, colors, actions) {
   let lastFists = false;
   let lastSelection = -1;
   let lastColor = -1;
+  let lastFinish;
   return {
-    update({ available, open, selected, color, aimed, aimHeld, equipped, fists, tagged, tags, feedback, engaged }) {
+    update({ available, open, selected, color, aimed, aimHeld, equipped, fists, tagged, tags, feedback, engaged, finishUnlocked, championFinish }) {
       root.hidden = !available && !tagged;
       wheel.hidden = !open;
       status.hidden = open || (!equipped && !feedback && !tagged);
@@ -71,6 +75,11 @@ export function createPaintballHud(index, slots, colors, actions) {
         : equipped ? equipped.name + (engaged ? ' · ' + tags + '/3 tags' : '') : '');
       if (message !== lastStatus) { status.textContent = message; lastStatus = message; }
       if (open) {
+        finish.hidden = !finishUnlocked;
+        if (lastFinish !== championFinish) {
+          lastFinish = championFinish;
+          finish.setAttribute('aria-pressed', String(!!championFinish));
+        }
         if (lastSelection !== selected) {
           lastSelection = selected;
           for (let i = 0; i < choices.length; i++) choices[i].setAttribute('aria-pressed', String(i === selected));

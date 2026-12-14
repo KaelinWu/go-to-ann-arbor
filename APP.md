@@ -173,6 +173,15 @@ the city's inventory, traffic and people; Michigan Stadium ("the Big House") mod
   Nearby players join by firing and can also tag each other after both have fired. Three tags bench a participant
   briefly. Paint sits on people, parked cars and scenery for a short time. Each player has a wheel and reticle
   in their own view. Encounters and paint reset with the city.
+- **Paint the Town** (`paintball-quest.js`): on foot near the Farmers Market, interact at the maize or blue
+  check-in to pick a team and start a citywide paintball event. The map marks three objectives playable in any
+  order. Tag out the Graffiti Alley crew, clear the Diag and rally its two pinned teammates, or hold Gallup
+  Park's beacon for 30 uncontested seconds. Two wins unlock check-in at the Big House, which takes players
+  onto the field for the finale. Each completed site sends
+  allies to the finale, including the teammates rescued at the Diag. Both split-screen players share the team
+  and progress. Three tags return a player to the current rally point. The city saves completed objectives
+  and the champion marker finish. Equip the finish from the wheel after winning by clicking its button,
+  pressing Z, or pressing Y on a controller.
 - **Split screen** (`split-screen.js`, `showSplit` in main.js): with two controllers, View splits the screen left and
   right (no sun shadows while there are two: the shaders without them are compiled in the background once a second
   controller connects, `warmSplit`). The second controller's player (pad 1) has their own person, car (the sports car in Michigan blue), bike,

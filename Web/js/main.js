@@ -46,6 +46,7 @@ import { FILLS, fillWindow, stageSize, RENDER_SCALE } from './stage.js';
 import { GolfPlay } from './golf-play.js';
 import { FishingPlay } from './fishing-play.js';
 import { PaintballPlay } from './paintball.js';
+import { PaintballQuest } from './paintball-quest.js';
 import { GamepadControls } from './gamepad-controls.js';
 import { createSecondPlayer, createSplitView } from './split-screen.js';
 import { CameraSystem, CAMERA_PRESETS } from './cameras.js';
@@ -1706,6 +1707,8 @@ async function initApp() {
     if (golf.active) return 'Stop golfing';
     if (fishing.active) return 'Stop fishing';
     if (p.swing) return 'Jump off';
+    const quest = paintballQuest.action(paintball.players[0]);
+    if (quest) return quest.label;
     if (!p.sitting && teeToPlay(p) >= 0) return 'Play golf';
     if (!p.sitting && spotToFish(p) >= 0) return 'Fish';
     if (trafficSystem.driveBus(p.position.x, p.position.z, 2.5, true)) return 'Drive the bus';
@@ -1906,6 +1909,7 @@ async function initApp() {
     // with it)
     if (golf.active) golf.quit();
     if (fishing.active) fishing.quit();
+    paintballQuest.reset();
     paintball.reset();
     p.fallen = null;
     // (and the computer judged afresh: see watchWork)
@@ -2172,6 +2176,7 @@ async function initApp() {
     // golf: from a tee, a round; while playing, stopped
     if (was === 'person' && golf.active) { golf.quit(); return; }
     if (was === 'person' && fishing.active) { fishing.quit(); return; }
+    if (paintballQuest.interact(paintball.players[0])) return;
     if (was === 'person' && !p.sitting && !p.swing && !p.fallen && !p.chute && !p.onBus) {
       const tee = teeToPlay(p);
       if (tee >= 0) { golf.start(tee); return; }
@@ -2948,6 +2953,15 @@ async function initApp() {
     },
     onTeleport: (x, z) => toFishingSpot(x, z) || teleportTo(x, z)
   });
+  const questGround = (_owner, x, z) => controllerManager.getGroundHeight(x, z, 'person', groundHeight(x, z));
+  const paintballQuest = new PaintballQuest({
+    scene, play: paintball, ground: questGround,
+    clear: (x, z) => riverDepth(x, z) < 0.3 && !controllerManager.solidAt(x, questGround(null, x, z) + 0.9, z),
+    addColliders, removeColliders, notice: showNotice,
+    save: (progress) => save('paintballQuest', progress),
+    saved: load('paintballQuest')
+  });
+  mapSystem.questPins = () => paintballQuest.pins;
   // the road work on the maps: the middle of each closed block
   // bike racks and bus stops, as small dots once zoomed in (city-map.js drawSpots)
   mapSystem.workSites = (roadWork?.closures || []).map((e) => ({ x: e.sx + e.dx * e.len / 2, z: e.sz + e.dz * e.len / 2 }));
@@ -3421,6 +3435,7 @@ async function initApp() {
     split.second = createSecondPlayer({ scene, colliders: allColliders, beside: cm, map: mapSystem, kept: split.kept,
       onCombat: (pad) => paintball.onPad(paintball.players[1], pad),
       prepareCombat: (dt, enabled) => paintball.prepare(paintball.players[1], dt, enabled),
+      onQuestInteract: () => !mapSystem.isFullMapOpen && paintballQuest.interact(paintball.players[1]),
       share: { knockdowns: cm.knockdowns, wireSparks: cm.wireSparks, parkedCars: cm.parkedCars, railways: cm.railways, potholes: cm.potholes, parking: cm.parking,
         playTop: cm.playTop, swings: cm.swings, skatePark: cm.skatePark, bleachers: cm.bleachers, mtbTrails: cm.mtbTrails, bikeRoutes: cm.bikeRoutes, pools: cm.pools, riverScale: cm.riverScale,
         // the humps' jolts and the road work's dirt pile to drive up (its machines are the first player's to take)
@@ -3625,6 +3640,7 @@ async function initApp() {
       split.drawn ? split.second.cm.getActiveEntity() : null,
       split.drawn ? split.second.cm.activeMode : null
     );
+    paintballQuest.update(dt, mapSystem.isFullMapOpen);
     paintball.update(dt);
     mark('player & traffic');
     highwayTraffic.update(dt, cameraSystem.camera, controllerManager.getActiveEntity(), controllerManager.activeMode);
@@ -3993,6 +4009,7 @@ async function initApp() {
              zoom: cameraSystem.zoomMultiplier, time: lightingSystem.activePresetId,
              map: mapSystem.isFullMapOpen, hudHidden: document.body.classList.contains('hud-minimized'),
              split: { on: split.on, offered: split.offered, second: split.second?.snapshot() ?? null }, golf: golf.snapshot(), fishing: fishing.snapshot(),
+             paintballQuest: paintballQuest.snapshot(),
              // (a train the player has: where on its line, and how fast it's going)
              train: controllerManager.entities.car.train ? { ...controllerManager.carLook, v: controllerManager.entities.car.train.v } : null };
   }
@@ -4015,6 +4032,7 @@ async function initApp() {
     // split screen as it was: the second player where they were, drawn again once the frame sees both controllers
     if (state.golf && controllerManager.activeMode === 'person') golf.restore(state.golf);
     if (state.fishing && controllerManager.activeMode === 'person') fishing.restore(state.fishing);
+    if (state.paintballQuest) paintballQuest.restore(state.paintballQuest);
     if (state.split) { split.on = state.split.on === true; split.offered = state.split.offered === true; split.kept = state.split.second; }
   }
 
@@ -4044,7 +4062,7 @@ async function initApp() {
     // What this run made that no part keeps goes with it: the map and the camera system are made afresh by the next.
     // (the sound too: the next run makes its own, and this one's left playing would layer under it, frozen, a voice
     // more each run, until the browser runs out and the sound cuts out)
-    dispose() { stopFilling?.(); audioSystem.dispose(); golf.dispose(); fishing.dispose(); paintball.dispose(); groundShade.group.removeFromParent(); groundShade.dispose(); split.second?.dispose(); split.view?.dispose(); document.body.classList.remove('split');
+    dispose() { stopFilling?.(); audioSystem.dispose(); golf.dispose(); fishing.dispose(); paintballQuest.dispose(); paintball.dispose(); groundShade.group.removeFromParent(); groundShade.dispose(); split.second?.dispose(); split.view?.dispose(); document.body.classList.remove('split');
       cameraSystem.release(); mapSystem.release(); renderPipeline.dispose(); colorGrade.dispose(); ssrPass?.dispose(); aoPass?.dispose(); scenePass.dispose(); } });
   container.appendChild(renderer.domElement);
 }

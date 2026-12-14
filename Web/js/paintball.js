@@ -23,6 +23,7 @@ const FIGHT_TIME = 35, AREA_COOLDOWN = 100;
 const distSq = (a, b) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
 const between = (lo, hi) => lo + Math.random() * (hi - lo);
 const toColor = COLORS.map(({ css }) => new THREE.Color(css));
+const championColor = new THREE.Color('#eab675');
 const front = new THREE.Vector3(0, 0, 1);
 const up = new THREE.Vector3(0, 1, 0);
 
@@ -64,7 +65,7 @@ function markerGeometry() {
 function playerState(cm, camera) {
   return {
     cm, camera, person: cm.entities.person, equipped: STOW, selected: STOW, color: cm.padIndex || 0,
-    enabled: false, open: '', mouseAim: false, touchAim: false, aim: false, padAim: false,
+    enabled: false, open: '', championFinish: false, mouseAim: false, touchAim: false, aim: false, padAim: false,
     mouseFire: false, touchFire: false, padFire: false, padWheel: false, fired: false, pending: false, dodge: false,
     cooldown: 0, dodging: 0, burst: 0, nextRound: 0, strike: null, tags: 0, taggedUntil: 0,
     joinedUntil: 0, feedback: '', feedbackUntil: 0
@@ -87,6 +88,8 @@ export class PaintballPlay {
     this.nextFight = 12;
     this.areas = [];
     this.fight = null;
+    this.round = null;
+    this.finishUnlocked = false;
     this.bots = new Map();
     this.sparring = new Map();
     this.balls = [];
@@ -132,6 +135,7 @@ export class PaintballPlay {
     s.hud = createPaintballHud(index, SLOTS, COLORS, {
       equip: (slot) => { if (s.open) this.equip(s, slot); },
       color: () => this.changeColor(s),
+      finish: () => this.toggleFinish(s),
       wheel: () => this.toggleWheel(s, 'touch'),
       aim: () => { if (this.available(s) && !s.open) s.touchAim = !s.touchAim; },
       dodge: () => { if (this.available(s) && s.equipped === 0 && !s.open) s.dodge = true; },
@@ -162,6 +166,15 @@ export class PaintballPlay {
 
   changeColor(s) {
     if (s.open) s.color = (s.color + 1) % COLORS.length;
+  }
+
+  toggleFinish(s) {
+    if (s.open && this.finishUnlocked) s.championFinish = !s.championFinish;
+  }
+
+  equipForEvent(s, color) {
+    if (s.equipped === STOW || s.equipped === 0) this.equip(s, 1);
+    s.color = color;
   }
 
   toggleWheel(s, source) {
@@ -197,6 +210,7 @@ export class PaintballPlay {
           ? (pad.x > 0 ? 1 : 3) : (pad.y > 0 ? 2 : 0);
       }
       if (pad.color) this.changeColor(s);
+      if (pad.finish) this.toggleFinish(s);
       if (pad.stow && s.open) this.equip(s, STOW);
       s.padAim = s.padFire = false;
       return true;
@@ -218,7 +232,7 @@ export class PaintballPlay {
         e.preventDefault();
         e.stopImmediatePropagation();
         this.toggleWheel(s, 'keyboard');
-      } else if (s.open && ['Escape', 'Enter', 'Backspace', 'ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft', 'KeyC'].includes(e.code)) {
+      } else if (s.open && ['Escape', 'Enter', 'Backspace', 'ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft', 'KeyC', 'KeyZ'].includes(e.code)) {
         if (e.code === 'Enter' && e.target?.closest?.('.paintball-wheel')) return;
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -226,6 +240,7 @@ export class PaintballPlay {
         else if (e.code === 'Enter') this.equip(s, s.selected);
         else if (e.code === 'Backspace') this.equip(s, STOW);
         else if (e.code === 'KeyC') this.changeColor(s);
+        else if (e.code === 'KeyZ') this.toggleFinish(s);
         else s.selected = ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'].indexOf(e.code);
       } else if (!s.open && s.equipped === 0 && e.code === 'Space') {
         e.preventDefault();
@@ -272,7 +287,7 @@ export class PaintballPlay {
     p.combatStep = null;
     s.cooldown = Math.max(0, s.cooldown - dt);
     s.dodging = Math.max(0, s.dodging - dt);
-    if (s.joinedUntil <= this.clock) s.tags = 0;
+    if (s.joinedUntil <= this.clock && !this.round?.players.has(s)) s.tags = 0;
     if (!this.available(s)) {
       this.cancelInput(s);
       s.strike = null;
@@ -333,6 +348,7 @@ export class PaintballPlay {
     const active = this.players.filter((s) => s.enabled);
     this.nearby = this.peds.filter((p) => p.placed
       && active.some((s) => distSq(p, s.cm.getActiveEntity().position) < (RANGE + 15) ** 2));
+    if (this.round) this.nearby.unshift(...this.round.actors);
     this.updateFight();
     for (const s of active) {
       if (this.available(s) && !s.open && this.clock >= s.taggedUntil) {
@@ -349,7 +365,8 @@ export class PaintballPlay {
       const equipped = available && s.equipped < STOW ? SLOTS[s.equipped] : null;
       s.hud.update({ available, equipped, open: available && s.open, selected: s.selected, color: s.color,
         aimed: available && s.camera.combatAim, aimHeld: s.aim, tagged: available && this.clock < s.taggedUntil, tags: s.tags,
-        fists: s.equipped === 0, engaged: s.joinedUntil > this.clock, feedback: this.clock < s.feedbackUntil ? s.feedback : '' });
+        finishUnlocked: this.finishUnlocked, championFinish: s.championFinish,
+        fists: s.equipped === 0, engaged: s.joinedUntil > this.clock || this.roundSide(s) != null, feedback: this.clock < s.feedbackUntil ? s.feedback : '' });
     }
   }
 
@@ -369,12 +386,13 @@ export class PaintballPlay {
       this.target.multiplyScalar(hit?.t ?? 1).add(s.camera.currentPos);
       this.direction.subVectors(this.target, this.origin).normalize();
     }
-    this.launch(s, s.color, slot, this.origin, this.direction);
+    this.launch(s, this.roundSide(s) ?? s.color, slot, this.origin, this.direction);
   }
 
   launch(owner, color, slot, at, direction) {
     if (this.balls.length === PROJECTILES) return;
-    this.balls.push({ owner, color, size: slot.size, at: at.clone(),
+    const team = this.roundSide(owner);
+    this.balls.push({ owner, color, team, round: team == null ? null : this.round, size: slot.size, at: at.clone(),
       velocity: direction.clone().multiplyScalar(slot.speed), life: RANGE / slot.speed });
     this.cue('paintball', at, owner.person ? 0.8 : 0.57);
   }
@@ -444,9 +462,9 @@ export class PaintballPlay {
     }
   }
 
-  trace(start, delta, owner, aim = false, melee = false) {
+  trace(start, delta, owner, aim = false, melee = false, team = this.roundSide(owner)) {
     const cm = this.players[0].cm;
-    let closest = 1, target = null, wall = false, parked = null;
+    let closest = 1, target = null, wall = false, parked = null, eventCover = false;
     const colliders = cm.nearColliders(start.x + delta.x * 0.5, start.z + delta.z * 0.5, Math.hypot(delta.x, delta.z) * 0.5 + 1);
     for (const c of colliders) {
       if (c.gone || c.parked?.gone || c.knock?.down || c.stadium) continue;
@@ -456,6 +474,7 @@ export class PaintballPlay {
       this.normal.copy(this.testNormal);
       wall = true;
       parked = c.parked ?? null;
+      eventCover = c.eventCover === true;
     }
     if (delta.y <= 0.4 || aim) {
       const steps = Math.max(1, Math.ceil(delta.length() * closest / (aim ? 2 : 0.65)));
@@ -469,6 +488,7 @@ export class PaintballPlay {
           this.normal.copy(up);
           wall = true;
           parked = null;
+          eventCover = false;
           break;
         }
         previous = gap;
@@ -476,7 +496,8 @@ export class PaintballPlay {
     }
     for (const other of this.players) {
       if (other === owner || !this.available(other) || other.dodging) continue;
-      if (!melee && !aim && !this.canTagPlayer(owner, other)) continue;
+      if (!melee && (team != null || !aim) && !this.canTagPlayer(owner, other, team)) continue;
+      if (melee && (team != null || this.roundSide(other) != null)) continue;
       const p = other.person.position;
       const t = personHit(start, delta, p.x, p.y, p.z, other.person.rig.s, this.testNormal);
       if (t >= closest) continue;
@@ -486,6 +507,7 @@ export class PaintballPlay {
     }
     for (const other of this.nearby) {
       if (other === owner || !other.placed || other.ragdoll || !other.rig.placed) continue;
+      if (other.eventActor ? (melee || team == null || team === other.team || this.bots.get(other)?.outUntil) : team != null) continue;
       if (Math.abs(other.x - start.x) > Math.abs(delta.x) + 0.65 || Math.abs(other.z - start.z) > Math.abs(delta.z) + 0.65) continue;
       const p = bodyPoint(other, this.body);
       const t = personHit(start, delta, p.x, p.y, p.z, other.rig.s, this.testNormal);
@@ -494,10 +516,19 @@ export class PaintballPlay {
       target = other;
       this.normal.copy(this.testNormal);
     }
-    return wall || target ? { t: closest, person: target, parked: target ? null : parked } : null;
+    return wall || target ? { t: closest, person: target, parked: target ? null : parked, eventCover: !target && eventCover } : null;
   }
 
-  canTagPlayer(owner, target) {
+  roundSide(owner) {
+    if (!this.round) return null;
+    return owner.person ? this.round.playerTeam(owner) : owner.eventActor ? owner.team : null;
+  }
+
+  canTagPlayer(owner, target, team = this.roundSide(owner)) {
+    const targetTeam = this.roundSide(target);
+    if (team != null || targetTeam != null) {
+      return team != null && targetTeam != null && team !== targetTeam && this.clock >= target.taggedUntil;
+    }
     return target.joinedUntil > this.clock && this.clock >= target.taggedUntil
       && (!owner.person || owner.joinedUntil > this.clock);
   }
@@ -505,13 +536,14 @@ export class PaintballPlay {
   updateBalls(dt) {
     for (let i = this.balls.length - 1; i >= 0; i--) {
       const b = this.balls[i];
+      if (b.round?.paused) continue;
       const step = Math.min(dt, b.life);
       this.delta.copy(b.velocity).multiplyScalar(step);
       this.delta.y -= GRAVITY * step * step * 0.5;
-      const hit = this.trace(b.at, this.delta, b.owner);
+      const hit = this.trace(b.at, this.delta, b.owner, false, false, b.team);
       if (hit) {
         const p = this.endpoint.copy(b.at).addScaledVector(this.delta, hit.t);
-        this.addSplat(p, this.normal, b.color, b.size, hit.person, hit.parked);
+        this.addSplat(p, this.normal, b.color, b.size, hit);
         this.cue('painttag', p, hit.person ? 0.58 : 0.3);
         if (hit.person) this.tag(b.owner, hit.person);
         this.balls.splice(i, 1);
@@ -524,7 +556,7 @@ export class PaintballPlay {
     }
   }
 
-  addSplat(at, normal, color, size, person, parked) {
+  addSplat(at, normal, color, size, { person, parked, eventCover }) {
     if (this.splats.length === SPLATS) this.splats.shift();
     const point = at.clone().addScaledVector(normal, 0.018);
     const rotation = new THREE.Quaternion().setFromUnitVectors(front, normal);
@@ -539,7 +571,7 @@ export class PaintballPlay {
       point.sub(this.body.set(parked.x, parked.g + parked.y, parked.z)).applyAxisAngle(up, -parked.yaw);
       rotation.premultiply(this.rotation.setFromAxisAngle(up, -parked.yaw));
     }
-    this.splats.push({ point, rotation, color, size, person, parked, generation, until: this.clock + (person ? 11 : 35) });
+    this.splats.push({ point, rotation, color, size, person, parked, eventCover, generation, until: this.clock + (person ? 11 : 35) });
   }
 
   tag(owner, target) {
@@ -553,6 +585,7 @@ export class PaintballPlay {
         target.taggedUntil = this.clock + 4;
         target.tags = 0;
         this.cancelInput(target);
+        if (this.roundSide(target) != null) this.round.taggedOut(target);
       }
       this.feedback(target, false);
       return;
@@ -581,7 +614,32 @@ export class PaintballPlay {
     return bot;
   }
 
+  startRound(round) {
+    this.endRound();
+    for (const p of this.bots.keys()) this.release(p);
+    this.fight = null;
+    this.round = round;
+    for (const actor of round.actors) this.addRoundActor(actor);
+  }
+
+  addRoundActor(actor) {
+    const bot = this.enlist(actor, actor.team);
+    bot.until = Infinity;
+    bot.nextShot = this.clock + actor.delay;
+    return bot;
+  }
+
+  endRound() {
+    if (!this.round) return;
+    for (const actor of this.round.actors) this.release(actor);
+    this.balls = this.balls.filter((ball) => ball.round !== this.round);
+    this.splats = this.splats.filter((splat) => !splat.person?.eventActor && !splat.eventCover);
+    this.round = null;
+    this.nextFight = this.clock + 8;
+  }
+
   updateFight() {
+    if (this.round) return;
     const now = this.clock;
     this.areas = this.areas.filter((area) => area.until > now);
     const locs = this.players.filter((s) => s.enabled).map((s) => s.cm.getActiveEntity().position);
@@ -595,9 +653,9 @@ export class PaintballPlay {
         if (bot.outUntil > now) { bot.team = null; bot.until = bot.outUntil; }
         else this.release(p);
       }
-      this.areas.push({ x: at.x, z: at.z, until: now + AREA_COOLDOWN });
+      this.areas.push({ x: at.x, z: at.z, until: now + (this.eventActive ? 55 : AREA_COOLDOWN) });
       this.fight = null;
-      this.nextFight = now + between(24, 48);
+      this.nextFight = now + (this.eventActive ? between(10, 23) : between(24, 48));
     }
     if (now < this.nextFight) return;
     this.nextFight = now + 5;
@@ -640,14 +698,15 @@ export class PaintballPlay {
   }
 
   updateBots() {
+    if (this.round?.paused) return;
     for (const [p, bot] of this.bots) {
       const now = this.clock;
       if (!eligible(p) || p.paintballGeneration !== bot.generation || now >= bot.until
-          || (bot.outUntil && now >= bot.outUntil) || !this.nearby.includes(p)) {
+          || (!p.eventActor && bot.outUntil && now >= bot.outUntil) || !this.nearby.includes(p)) {
         this.release(p);
         continue;
       }
-      if (bot.outUntil) continue;
+      if (bot.outUntil || p.pinned) continue;
       let target, best = FIGHT_RADIUS ** 2;
       for (const s of this.players) {
         if (!this.available(s) || !this.canTagPlayer(p, s)) continue;
@@ -656,7 +715,7 @@ export class PaintballPlay {
         if (d < best) { target = s; best = d; }
       }
       for (const [q, other] of this.bots) {
-        if (bot.team == null || other.team == null || other.team === bot.team || other.outUntil || !eligible(q)) continue;
+        if (bot.team == null || other.team == null || other.team === bot.team || other.outUntil || q.pinned || !eligible(q)) continue;
         const d = distSq(p, q);
         if (d < best) { target = q; best = d; }
       }
@@ -668,7 +727,7 @@ export class PaintballPlay {
       const raised = now >= bot.nextShot - 0.36;
       p.paintballPose = { marker: true, yaw, pitch, raised };
       if (now < bot.nextShot || !p.rig.placed) continue;
-      bot.nextShot = now + between(0.72, 1.75);
+      bot.nextShot = now + (p.eventActor ? between(1.25, 2.4) : between(0.72, 1.75));
       p.rig.handAt(1, from);
       from.y += 0.06;
       const color = bot.team ?? p.index % 2;
@@ -681,12 +740,12 @@ export class PaintballPlay {
     }
   }
 
-  showMarker(i, rig, color, yaw, pitch, lowered, size = 1) {
+  showMarker(i, rig, color, yaw, pitch, lowered, size = 1, finish = false) {
     const d = this.dummy;
     rig.handAt(1, d.position);
     d.rotation.set(lowered ? 0.55 : pitch, yaw, 0, 'YXZ');
     d.scale.setScalar(rig.s * size);
-    this.putInstance(this.markers, i, color);
+    this.putInstance(this.markers, i, color, finish ? championColor : null);
   }
 
   draw() {
@@ -694,7 +753,7 @@ export class PaintballPlay {
     for (const s of this.players) {
       const p = s.person, pose = p.rig.combatPose;
       if (!this.available(s) || !pose?.marker || s.equipped === STOW) continue;
-      this.showMarker(count++, p.rig, s.color, p.heading, pose.pitch, !pose.raised, s.equipped === 3 ? 1.17 : 1);
+      this.showMarker(count++, p.rig, this.roundSide(s) ?? s.color, p.heading, pose.pitch, !pose.raised, s.equipped === 3 ? 1.17 : 1, this.finishUnlocked && s.championFinish);
     }
     for (const p of this.nearby) {
       if (count >= MARKERS) break;
@@ -737,10 +796,10 @@ export class PaintballPlay {
     this.finishInstances(this.splatMesh, count);
   }
 
-  putInstance(mesh, index, color) {
+  putInstance(mesh, index, color, tint = null) {
     this.dummy.updateMatrix();
     mesh.setMatrixAt(index, this.dummy.matrix);
-    mesh.setColorAt(index, toColor[color]);
+    mesh.setColorAt(index, tint ?? toColor[color]);
   }
 
   finishInstances(mesh, count) {
@@ -752,6 +811,7 @@ export class PaintballPlay {
   }
 
   reset() {
+    this.endRound();
     this.fight = null;
     this.areas.length = this.balls.length = this.splats.length = 0;
     this.nextFight = this.clock + 12;

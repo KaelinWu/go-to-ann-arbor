@@ -283,7 +283,7 @@ class GamepadControls {
     const rt = buttonValue(pad, 7), lt = buttonValue(pad, 6);
     const look = stick(pad, 2);
     const combat = this.callbacks.onCombat?.({ ...look, wheel: Boolean(held(13)), aim: Boolean(held(6)) && lt > 0.5,
-      fire: Boolean(held(7)) && rt > 0.5, color: mark, stow: horn, dodge: horn });
+      fire: Boolean(held(7)) && rt > 0.5, color: mark, finish: clear, stow: horn, dodge: horn });
     if (combat) {
       this.controller.clearGamepadInput();
       return;

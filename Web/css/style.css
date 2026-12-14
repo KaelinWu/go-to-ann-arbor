@@ -1936,3 +1936,44 @@ body:not(.touch-enabled) .paintball-touch { display: none; }
 .paintball-touch:not(.equipped) button:not(:first-child) { display: none; }
 .paintball-touch:not(.fists) .paintball-touch-dodge { display: none; }
 .paintball-touch.aimed button:nth-child(2) { color: #ffcb05; border-color: #ffcb05; }
+
+.paintball-hud .paintball-finish {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 10px);
+  transform: translateX(-50%);
+  min-height: 34px;
+  border-color: #eab675;
+  color: #f8d5ac;
+  white-space: nowrap;
+}
+.paintball-hud .paintball-finish[aria-pressed="true"] {
+  background: #eab675;
+  color: #192630;
+}
+.paintball-quest-hud {
+  position: fixed;
+  top: max(72px, calc(env(safe-area-inset-top) + 58px));
+  left: 50%;
+  z-index: 9;
+  display: grid;
+  gap: 4px;
+  transform: translateX(-50%);
+  max-width: min(430px, 76vw);
+  padding: 8px 13px;
+  border: 1px solid #627b8a;
+  border-left: 3px solid var(--paintball-quest-color);
+  border-radius: 8px;
+  background: #132630ed;
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: center;
+  pointer-events: none;
+}
+.paintball-quest-hud strong { color: var(--paintball-quest-color); }
+.paintball-quest-hud[hidden],
+.paintball-quest-prompt[hidden] { display: none; }
+@media (max-width: 600px) {
+  .paintball-quest-hud { top: max(116px, calc(env(safe-area-inset-top) + 102px)); }
+}

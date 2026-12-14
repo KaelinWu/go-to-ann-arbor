@@ -769,7 +769,7 @@ class ThirdPersonControllerManager {
     return this.entities[this.activeMode];
   }
 
-  teleportActiveTo(x, z, heading = Math.PI, savedAltitude = null) {
+  teleportActiveTo(x, z, heading = Math.PI, savedAltitude = null, { stadiumField = false } = {}) {
     if (this.entities.person.onBus) { this.traffic?.leaveBus(); this.getOffBus(null); }
     const ent = this.getActiveEntity();
     // (somewhere else from a train's cab: the train is left standing on its line, and the player is there in their
@@ -801,7 +801,7 @@ class ThirdPersonControllerManager {
     // on the deck of a parking structure, the bleachers' row or the bridge it was saved on (the height a step from
     // where it was); without one, on the ground floor
     const atY = heli || savedAltitude == null ? -Infinity : savedAltitude;
-    const destination = this.findTeleportPosition(x, z, heading, altitude, atY);
+    const destination = this.findTeleportPosition(x, z, heading, altitude, atY, stadiumField);
     if (destination) {
       ent.position.x = destination.x;
       ent.position.z = destination.z;
@@ -860,7 +860,7 @@ class ThirdPersonControllerManager {
 
   // Find a fully clear arrival before moving the player. Sequential collision pushes can leave a player trapped
   // between overlapping buildings, so test whole candidate footprints instead; retain the old position if none fits.
-  findTeleportPosition(x, z, heading, altitude, atY) {
+  findTeleportPosition(x, z, heading, altitude, atY, stadiumField = false) {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
     const heli = this.activeMode === 'helicopter';
     const radius = heli ? 4.5 : this.activeMode === 'person' ? 0.48 : 0.65;
@@ -902,7 +902,10 @@ class ThirdPersonControllerManager {
         const back = Math.max(0, Math.min(cameraBack, -dx * sinH - dz * cosH));
         if (Math.hypot(dx + sinH * back, dz + cosH * back) < other.radius + Math.max(body[entity.type][0], 0.5) + 0.1) return false;
       }
+      // An organized field arrival uses the same bowl exception as getting out of a vehicle inside it.
+      const inBowl = stadiumField && this.activeMode === 'person' && carSurface(p.x, p.z) !== null;
       for (const c of this.nearColliders(p.x, p.z, reach)) {
+        if (inBowl && isStadium(c)) continue;
         if (buildingContact(c, p.x, baseY, p.z, shape)) return false;
       }
       return true;
