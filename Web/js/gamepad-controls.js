@@ -233,6 +233,16 @@ class GamepadControls {
     const typing = isTypingInField({ target }) || target?.tagName === 'TEXTAREA' || target?.isContentEditable;
     // Lamp's pad is only what reached this page (its preview has no focus to lose).
     const away = this.supplied === undefined && (!this.focused || document.hidden || (typeof document.hasFocus === 'function' && !document.hasFocus()));
+    if (!away && this.enabled && this.callbacks.onCheats?.({
+      open: !typing && toggleMap && held(11),
+      step: Number(Boolean(menuEdges[13] || menuEdges[15])) - Number(Boolean(menuEdges[12] || menuEdges[14])),
+      accept: go, back: closeMap || toggleMap
+    })) {
+      this.callbacks.onCombat?.(null);
+      this.controller.clearGamepadInput();
+      this.suppressedButtons = pressed.slice();
+      return;
+    }
     if (away || typing) {
       this.callbacks.onCombat?.(null);
       this.suppressedButtons = pressed.slice();

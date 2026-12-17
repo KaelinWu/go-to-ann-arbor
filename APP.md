@@ -182,6 +182,16 @@ the city's inventory, traffic and people; Michigan Stadium ("the Big House") mod
   and progress. Three tags return a player to the current rally point. The city saves completed objectives
   and the champion marker finish. Equip the finish from the wheel after winning by clicking its button,
   pressing Z, or pressing Y on a controller.
+- **Cheat codes** (`cheats.js`): open Cheats in the toolbar, press the backtick key, or hold the primary pad's
+  right stick click and press Menu. Type a code and submit it, or select a named cheat with touch or the D-pad
+  and A. B or Escape closes the panel. `LAWYERUP` clears the wanted record and pursuit. `COMET` parks a
+  nitrous-equipped sports coupe nearby, replacing the last unclaimed cheat car. `HOPTOIT` toggles higher
+  on-foot jumps. `SPEEDFREAK` toggles unlimited boost for vehicles with a nitrous bottle, without draining
+  their regular charge. `FIGHTFIGHTFIGHT` toggles more frequent NPC paintball skirmishes. The jump and boost
+  apply to player one. The wanted level and NPC skirmishes are shared by both views. Codes are case-insensitive
+  and accept familiar alternatives such as `NOPOLICEPLEASE`, `KANGAROO`, and `STATEOFEMERGENCY`.
+  Cheats are available in free roam. Toggle settings pause while Paint the Town is active and resume when it ends.
+  Settings and unclaimed cheat cars are cleared by Reset or reload.
 - **Split screen** (`split-screen.js`, `showSplit` in main.js): with two controllers, View splits the screen left and
   right (no sun shadows while there are two: the shaders without them are compiled in the background once a second
   controller connects, `warmSplit`). The second controller's player (pad 1) has their own person, car (the sports car in Michigan blue), bike,

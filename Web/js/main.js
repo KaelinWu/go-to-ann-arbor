@@ -47,6 +47,7 @@ import { GolfPlay } from './golf-play.js';
 import { FishingPlay } from './fishing-play.js';
 import { PaintballPlay } from './paintball.js';
 import { PaintballQuest } from './paintball-quest.js';
+import { CheatPanel } from './cheats.js';
 import { GamepadControls } from './gamepad-controls.js';
 import { createSecondPlayer, createSplitView } from './split-screen.js';
 import { CameraSystem, CAMERA_PRESETS } from './cameras.js';
@@ -1583,6 +1584,7 @@ async function initApp() {
   const elControlsHint = document.getElementById('hud-controls-hint');
   const gamepadControls = new GamepadControls(controllerManager, cameraSystem, {
     onCombat: (pad) => paintball.onPad(paintball.players[0], pad),
+    onCheats: (pad) => cheats.onPad(pad),
     onCycleMode: (step) => {
       const modes = ['person', 'car', 'cyclist', 'helicopter', 'kayak'];
       travelBy(modes[(modes.indexOf(controllerManager.activeMode) + step + modes.length) % modes.length]);
@@ -1618,7 +1620,7 @@ async function initApp() {
     scene, cm: controllerManager, camera: cameraSystem, canvas: renderer.domElement,
     peds: trafficSystem.peds, ground: groundHeight,
     cue: (kind, at, intensity) => audioSystem.cue(kind, at, intensity),
-    disabled: (s) => mapSystem.isFullMapOpen || (s.cm === controllerManager && championFlying),
+    disabled: (s) => cheats.open || mapSystem.isFullMapOpen || (s.cm === controllerManager && championFlying),
     knockPed: trafficSystem.sparringFall,
     feedback: (s, heavy) => rumble(s.cm.padIndex ?? 0, heavy ? 0.35 : 0.12, heavy ? 0.6 : 0.23, 0.14)
   });
@@ -1909,6 +1911,7 @@ async function initApp() {
     // with it)
     if (golf.active) golf.quit();
     if (fishing.active) fishing.quit();
+    cheats.reset();
     paintballQuest.reset();
     paintball.reset();
     p.fallen = null;
@@ -2167,7 +2170,7 @@ async function initApp() {
   }
 
   function getInOrOut() {
-    if (mapSystem.isFullMapOpen) return;
+    if (mapSystem.isFullMapOpen || cheats.open) return;
     const cm = controllerManager;
     const was = cm.activeMode;
     cm.traffic = trafficSystem;
@@ -2962,6 +2965,45 @@ async function initApp() {
     saved: load('paintballQuest')
   });
   mapSystem.questPins = () => paintballQuest.pins;
+  let cheatCar = null;
+  const cheats = new CheatPanel({
+    canOpen: () => !mapSystem.isFullMapOpen && !championFlying,
+    questActive: () => paintballQuest.isActive(),
+    onVisibility: (open) => {
+      if (open) closePopovers();
+      controllerManager.resetInput();
+      controllerManager.keysSuspended = open || mapSystem.isFullMapOpen;
+      touchControls.setEnabled(!controllerManager.keysSuspended);
+      gamepadControls.reset();
+    },
+    clearWanted: () => trafficSystem.resetPolice('cheat activated'),
+    spawnSportsCar: () => {
+      const cm = controllerManager;
+      if (cm.activeMode === 'helicopter' || cm.activeMode === 'plane' || cm.activeMode === 'kayak' || cm.entities.person.onBus) return false;
+      const p2 = split.drawn ? split.second.cm : null;
+      const entities = Object.values(cm.entities).concat(p2 ? Object.values(p2.entities) : []);
+      const at = cm.nearbySportsCarSpace((x, y, z) => entities.some(({ position, type }) =>
+        Math.abs(position.y - y) < 2.4 && Math.hypot(position.x - x, position.z - z) < (type === 'helicopter' ? 6 : 3.4))
+        || trafficSystem.nearestCar(x, z, 3.5) != null
+        || trafficSystem.buses.some((bus) => bus.edge && Math.hypot(bus.x - x, bus.z - z) < 6)
+        || trafficSystem.peds.some((p) => p.placed && Math.hypot(p.x - x, p.z - z) < 2.4));
+      if (!at) return false;
+      const car = parkedCars.spawnSessionCar({ ...at, kind: 'sports', hex: 0xffcb05, nos: true }, cheatCar);
+      if (!car) return false;
+      cheatCar = car;
+      return true;
+    },
+    clearSpawnedCar: () => {
+      parkedCars.discardSessionCar(cheatCar);
+      cheatCar = null;
+    },
+    applyModifiers: ({ superJump, unlimitedNitrous, paintballChaos }) => {
+      controllerManager.superJump = superJump;
+      controllerManager.unlimitedNitrous = unlimitedNitrous;
+      paintball.setChaos(paintballChaos);
+    },
+    notice: showNotice
+  });
   // the road work on the maps: the middle of each closed block
   // bike racks and bus stops, as small dots once zoomed in (city-map.js drawSpots)
   mapSystem.workSites = (roadWork?.closures || []).map((e) => ({ x: e.sx + e.dx * e.len / 2, z: e.sz + e.dz * e.len / 2 }));
@@ -3013,7 +3055,7 @@ async function initApp() {
   window.addEventListener('keydown', (e) => {
     // (with the full map over the city its keys are the map's; a held key's repeats and Cmd, Ctrl or Option with a key
     // are left alone, so holding V doesn't race through the cameras or Cmd+1 change vehicle)
-    if (isTypingInField(e) || mapSystem.isFullMapOpen || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (isTypingInField(e) || mapSystem.isFullMapOpen || cheats.open || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
     switch (e.code) {
       case 'Digit1':
         travelBy('person');
@@ -3533,9 +3575,10 @@ async function initApp() {
     skidEffects.update(dt, controllerManager.entities.car, controllerManager.activeMode === 'car', cameraSystem.camera);
 
     // Update 3rd-person controllers, camera, signals, traffic & vehicle collisions, building LODs, and dynamic shadow focus
-    if (!mapSystem.isFullMapOpen) championPad(f.pads[0]);
+    if (!mapSystem.isFullMapOpen && !cheats.open) championPad(f.pads[0]);
     gamepadControls.supply(f.pads[0]);
     gamepadControls.update(dt);
+    cheats.sync();
     golf.update(dt);
     fishing.update(dt);
     paintball.prepare(paintball.players[0], dt, true);
@@ -3600,12 +3643,12 @@ async function initApp() {
       gamepadControls.viewIsSplit = two;
       if (two && !split.offered && !split.on) { split.offered = true; splitNotice('Second controller'); }
       if (two && QUALITY.shadows && !split.warmed) { split.warmed = true; warmSplit(); }
-      if (two && ((f.pads[0].pressed | f.pads[1].pressed) & BUTTON.VIEW)) {
+      if (!cheats.open && two && ((f.pads[0].pressed | f.pads[1].pressed) & BUTTON.VIEW)) {
         split.on = !split.on;
         if (!split.on) splitNotice('One view');
       }
       showSplit(split.on && two);
-      if (split.drawn) split.second.update(dt, elapsed, f.pads[1], !mapSystem.isFullMapOpen);
+      if (split.drawn) split.second.update(dt, elapsed, f.pads[1], !mapSystem.isFullMapOpen && !cheats.open);
       else if (paintball.players[1]?.enabled) paintball.prepare(paintball.players[1], dt, false);
     }
     tickRecording(rawDt);
@@ -3640,7 +3683,8 @@ async function initApp() {
       split.drawn ? split.second.cm.getActiveEntity() : null,
       split.drawn ? split.second.cm.activeMode : null
     );
-    paintballQuest.update(dt, mapSystem.isFullMapOpen);
+    paintballQuest.update(dt, mapSystem.isFullMapOpen || cheats.open);
+    cheats.sync();
     paintball.update(dt);
     mark('player & traffic');
     highwayTraffic.update(dt, cameraSystem.camera, controllerManager.getActiveEntity(), controllerManager.activeMode);
@@ -3946,7 +3990,7 @@ async function initApp() {
         const nos = dialMode === 'car' ? ent.nos : null;
         if (elNos.hidden !== !nos) elNos.hidden = !nos;
         if (nos) {
-          const left = Math.round(nos.left * 100) / 100, lit = nos.on > 0.1;
+          const left = controllerManager.unlimitedNitrous ? 1 : Math.round(nos.left * 100) / 100, lit = nos.on > 0.1;
           if (left !== hud.nosLeft) { hud.nosLeft = left; elNosFill.style.transform = `scaleX(${left})`; }
           if (lit !== hud.nosLit) { hud.nosLit = lit; elNos.classList.toggle('on', lit); }
         }
@@ -4062,7 +4106,7 @@ async function initApp() {
     // What this run made that no part keeps goes with it: the map and the camera system are made afresh by the next.
     // (the sound too: the next run makes its own, and this one's left playing would layer under it, frozen, a voice
     // more each run, until the browser runs out and the sound cuts out)
-    dispose() { stopFilling?.(); audioSystem.dispose(); golf.dispose(); fishing.dispose(); paintballQuest.dispose(); paintball.dispose(); groundShade.group.removeFromParent(); groundShade.dispose(); split.second?.dispose(); split.view?.dispose(); document.body.classList.remove('split');
+    dispose() { stopFilling?.(); cheats.dispose(); audioSystem.dispose(); golf.dispose(); fishing.dispose(); paintballQuest.dispose(); paintball.dispose(); groundShade.group.removeFromParent(); groundShade.dispose(); split.second?.dispose(); split.view?.dispose(); document.body.classList.remove('split');
       cameraSystem.release(); mapSystem.release(); renderPipeline.dispose(); colorGrade.dispose(); ssrPass?.dispose(); aoPass?.dispose(); scenePass.dispose(); } });
   container.appendChild(renderer.domElement);
 }

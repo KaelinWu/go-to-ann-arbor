@@ -86,6 +86,7 @@ export class PaintballPlay {
     this.players = [];
     this.clock = 0;
     this.nextFight = 12;
+    this.chaos = false;
     this.areas = [];
     this.fight = null;
     this.round = null;
@@ -638,6 +639,12 @@ export class PaintballPlay {
     this.nextFight = this.clock + 8;
   }
 
+  setChaos(enabled) {
+    if (enabled === this.chaos) return;
+    this.nextFight = enabled ? Math.min(this.nextFight, this.clock + 1) : Math.max(this.nextFight, this.clock + 5);
+    this.chaos = enabled;
+  }
+
   updateFight() {
     if (this.round) return;
     const now = this.clock;
@@ -653,16 +660,17 @@ export class PaintballPlay {
         if (bot.outUntil > now) { bot.team = null; bot.until = bot.outUntil; }
         else this.release(p);
       }
-      this.areas.push({ x: at.x, z: at.z, until: now + (this.eventActive ? 55 : AREA_COOLDOWN) });
+      this.areas.push({ x: at.x, z: at.z, ended: now, until: now + (this.eventActive ? 55 : AREA_COOLDOWN) });
       this.fight = null;
-      this.nextFight = now + (this.eventActive ? between(10, 23) : between(24, 48));
+      const delay = this.chaos ? between(3, 8) : this.eventActive ? between(10, 23) : between(24, 48);
+      this.nextFight = now + delay;
     }
     if (now < this.nextFight) return;
-    this.nextFight = now + 5;
+    this.nextFight = now + (this.chaos ? 2 : 5);
     const candidates = this.nearby.filter((p) => eligible(p) && p.carriesPaintball && !p.returning && !p.conversation && !this.bots.has(p)
       && p.rig.placed && !this.sparring.has(p)
       && locs.some((at) => distSq(p, at) > 9 ** 2 && distSq(p, at) < 42 ** 2)
-      && this.areas.every((at) => distSq(p, at) > 60 ** 2));
+      && this.areas.every((at) => (this.chaos && now - at.ended >= 12) || distSq(p, at) > 60 ** 2));
     for (const a of candidates) {
       const b = candidates.find((p) => {
         const d = distSq(a, p);

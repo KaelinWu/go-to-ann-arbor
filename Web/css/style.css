@@ -1977,3 +1977,68 @@ body:not(.touch-enabled) .paintball-touch { display: none; }
 @media (max-width: 600px) {
   .paintball-quest-hud { top: max(116px, calc(env(safe-area-inset-top) + 102px)); }
 }
+
+#cheat-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: #090f1bdd;
+}
+#cheat-overlay[hidden] { display: none; }
+.cheat-panel {
+  display: grid;
+  gap: 14px;
+  width: min(100%, 430px);
+  max-height: 100%;
+  overflow: auto;
+  padding: clamp(14px, 4vw, 22px);
+  border: 1px solid #455b69;
+  border-radius: 16px;
+  background: #131f29;
+  color: #f0f5f8;
+  box-shadow: 0 16px 70px #0008;
+}
+.cheat-header, .cheat-form, .cheat-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.cheat-header h2 { margin: 0; font-size: 20px; }
+.cheat-form label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.cheat-form input, .cheat-form button, .cheat-list button {
+  min-height: 44px;
+  border: 1px solid #4c616e;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font: inherit;
+  color: inherit;
+}
+.cheat-form input {
+  flex: 1;
+  min-width: 0;
+  background: #0c1620;
+  font-size: 16px;
+}
+.cheat-form button { background: #ffcb05; color: #172530; border-color: #ffcb05; font-weight: 700; cursor: pointer; }
+.cheat-list { display: grid; gap: 5px; }
+.cheat-list button { background: #1a2a36; text-align: left; cursor: pointer; }
+.cheat-list button:hover, .cheat-list button:focus { border-color: #ffcb05; }
+.cheat-panel :focus-visible, .cheat-list button:focus { outline: 2px solid #ffcb05; outline-offset: 2px; }
+.cheat-list code { color: #c4d8e6; font: 12px ui-monospace, monospace; }
+.cheat-list button[aria-pressed="true"] { border-color: #ceaa39; }
+.cheat-list button[aria-pressed="true"] span::before { content: "●"; margin-right: 7px; color: #ffcb05; }
+.cheats-suspended .cheat-list button { opacity: 0.65; }
+.cheat-status { margin: 0; min-height: 1.2em; font-size: 13px; color: #f6d481; }
+@media (max-width: 350px) {
+  .cheat-list button { align-items: flex-start; flex-direction: column; gap: 3px; }
+}
